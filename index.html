@@ -1,0 +1,1032 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Mapa CC — Escala do Plantão</title>
+
+<style>
+:root {
+  --hourW: 92px;
+  --rowH: 56px;
+  --labelW: 130px;
+  --blue: #2563eb;
+  --blue2: #0ea5e9;
+  --purple: #7c3aed;
+  --green: #16a34a;
+  --red: #dc2626;
+  --gray: #64748b;
+  --bg: #f1f5f9;
+  --card: #ffffff;
+  --border: #dbe3ef;
+  --text: #0f172a;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Inter, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+header {
+  background: rgba(255,255,255,0.96);
+  backdrop-filter: blur(10px);
+  padding: 14px;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  box-shadow: 0 4px 14px #0000000d;
+}
+
+.topbar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.title {
+  font-size: 18px;
+  font-weight: 800;
+  margin-right: 16px;
+}
+
+.dateBox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  padding: 8px 10px;
+  border-radius: 12px;
+}
+
+input, select {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 14px;
+  background: white;
+}
+
+button {
+  padding: 9px 12px;
+  margin: 3px;
+  border-radius: 10px;
+  border: none;
+  background: var(--blue);
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 6px #00000014;
+}
+
+button:hover { filter: brightness(0.96); }
+
+button.gray { background: var(--gray); }
+button.red { background: var(--red); }
+button.green { background: var(--green); }
+button.purple { background: var(--purple); }
+
+.small {
+  font-size: 12px;
+  color: #64748b;
+}
+
+#container {
+  overflow: auto;
+  padding-bottom: 8px;
+}
+
+#board {
+  position: relative;
+  margin: 14px;
+  display: grid;
+  border: 1px solid var(--border);
+  background: white;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px #0f172a14;
+}
+
+.cell, .room, .time {
+  border: 1px solid #e5edf6;
+}
+
+.room {
+  background: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 12px;
+}
+
+.room.lane {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.room.support {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.time {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.block {
+  position: absolute;
+  height: 40px;
+  border-radius: 12px;
+  color: white;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  padding: 0 8px;
+  user-select: none;
+  touch-action: none;
+  box-shadow: 0 6px 14px #0f172a33;
+  text-align: center;
+  line-height: 1.15;
+  overflow: visible;
+}
+
+.surgery {
+  background: linear-gradient(135deg, var(--blue2), var(--blue));
+}
+
+.supportBlock {
+  background: linear-gradient(135deg, #a78bfa, var(--purple));
+}
+
+.external {
+  background: linear-gradient(135deg, #a78bfa, var(--purple)) !important;
+}
+
+.selected {
+  outline: 3px solid #facc15;
+}
+
+.conflict {
+  background: linear-gradient(135deg, #ef4444, #991b1b) !important;
+  outline: 3px solid #facc15;
+}
+
+.finished {
+  background: linear-gradient(135deg, #94a3b8, #64748b) !important;
+  opacity: 0.65;
+}
+
+.anest-badge {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #22c55e;
+  color: white;
+  border-radius: 7px;
+  padding: 3px 12px;
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 2px 5px #0f172a33;
+  z-index: 5;
+}
+
+.gridPanels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 14px;
+}
+
+.panel {
+  background: var(--card);
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 18px #0f172a0d;
+}
+
+.panel b {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.badge {
+  display: inline-block;
+  background: #ecfdf5;
+  color: #166534;
+  border: 1px solid #86efac;
+  border-radius: 999px;
+  padding: 7px 11px;
+  margin: 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.caseBadge {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+  cursor: pointer;
+}
+
+.caseBadge:hover { background: #dbeafe; }
+
+@media (max-width: 800px) {
+  .gridPanels { grid-template-columns: 1fr; }
+
+  :root {
+    --hourW: 82px;
+    --labelW: 112px;
+  }
+
+  .title { width: 100%; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="topbar">
+    <div class="title">Mapa CC — Escala do Plantão</div>
+
+    <div class="dateBox">
+      <b>Data:</b>
+      <input type="date" id="shiftDate" onchange="changeDate()">
+    </div>
+
+    <button class="gray" onclick="previousDay()">← Dia anterior</button>
+    <button class="gray" onclick="nextDay()">Próximo dia →</button>
+  </div>
+
+  <button onclick="addSurgery()">+ Cirurgia</button>
+  <button onclick="addSupport()">+ CDI/HEMO</button>
+  <button class="green" onclick="addAnesthetist()">+ Anestesista</button>
+  <button class="green" onclick="assignSelected()">Escalar</button>
+  <button class="purple" onclick="assignExternalSelected()">Anestesista externo</button>
+  <button class="gray" onclick="unassignSelected()">Desescalar</button>
+  <button class="gray" onclick="editSelected()">Editar</button>
+  <button class="gray" onclick="markFinished()">Finalizar</button>
+  <button class="red" onclick="deleteSelected()">Deletar</button>
+  <button class="gray" onclick="saveCurrentDay()">Salvar</button>
+  <button class="red" onclick="resetDay()">Limpar dia</button>
+
+  <div class="small">Cada data possui escala própria. Clique em um bloco para selecionar. Vermelho indica conflito.</div>
+</header>
+
+<div id="container">
+  <div id="board"></div>
+</div>
+
+<div class="gridPanels">
+  <div class="panel">
+    <b>Anestesistas cadastrados</b>
+    <div id="availableList"></div>
+  </div>
+
+  <div class="panel">
+    <b>Alertas de conflito</b>
+    <div id="conflictList"></div>
+  </div>
+
+  <div class="panel">
+    <b>Cirurgias já usadas</b>
+    <div class="small">Clique em uma cirurgia abaixo para criar novo bloco com o mesmo nome.</div>
+    <div id="catalogList"></div>
+  </div>
+
+  <div class="panel">
+    <b>Resumo do dia</b>
+    <div id="summaryList"></div>
+  </div>
+</div>
+
+<script>
+const rooms = [];
+
+for (let i = 1; i <= 10; i++) rooms.push({ name: "Oeste " + i, type: "oeste" });
+for (let i = 1; i <= 10; i++) rooms.push({ name: "Lane " + i, type: "lane" });
+
+rooms.push({ name: "CDI", type: "support" });
+rooms.push({ name: "HEMO", type: "support" });
+
+const startHour = 7;
+const endHour = 23;
+
+const hourW = 92;
+const rowH = 56;
+const labelW = 130;
+
+let currentDate = "";
+let items = [];
+let anesthetists = [];
+let surgeryCatalog = [];
+let selectedId = null;
+
+function uid() {
+  return Math.random().toString(36).slice(2, 10);
+}
+
+function todayISO() {
+  const d = new Date();
+  const offset = d.getTimezoneOffset();
+  const local = new Date(d.getTime() - offset * 60000);
+  return local.toISOString().slice(0, 10);
+}
+
+function parseTime(text) {
+  if (!text) return null;
+  const parts = text.trim().split(":");
+  const h = Number(parts[0]);
+  const m = Number(parts[1] || 0);
+  if (Number.isNaN(h) || Number.isNaN(m)) return null;
+  return h * 60 + m;
+}
+
+function formatTime(min) {
+  min = Math.round(min);
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return String(h).padStart(2,"0") + ":" + String(m).padStart(2,"0");
+}
+
+function parseDuration(text) {
+  if (!text) return null;
+  text = text.trim().toLowerCase();
+
+  if (text.includes(":")) {
+    const [h,m] = text.split(":").map(Number);
+    return h * 60 + (m || 0);
+  }
+
+  if (text.includes("h")) {
+    return Number(text.replace("h","").replace(",",".")) * 60;
+  }
+
+  return Number(text);
+}
+
+function roomIndexByText(text) {
+  if (!text) return 0;
+  text = text.trim().toLowerCase();
+
+  if (text === "cdi") return rooms.findIndex(r => r.name === "CDI");
+  if (text === "hemo") return rooms.findIndex(r => r.name === "HEMO");
+
+  let centro = "";
+  if (text.includes("lane")) centro = "Lane";
+  if (text.includes("oeste")) centro = "Oeste";
+
+  const number = Number(
+    text
+      .replace("sala","")
+      .replace("lane","")
+      .replace("oeste","")
+      .trim()
+  );
+
+  if (!Number.isNaN(number) && number >= 1 && number <= 10) {
+    if (!centro) centro = prompt("Centro cirúrgico? Oeste ou Lane:", "Oeste");
+    centro = centro.trim();
+    return rooms.findIndex(r => r.name.toLowerCase() === (centro + " " + number).toLowerCase());
+  }
+
+  const exact = rooms.findIndex(r => r.name.toLowerCase() === text);
+  return exact >= 0 ? exact : 0;
+}
+
+function cleanAnesthetistName(name) {
+  if (!name) return "";
+  return name.replace(" (futuro)", "");
+}
+
+function overlaps(aStart, aEnd, bStart, bEnd) {
+  return aStart < bEnd && bStart < aEnd;
+}
+
+function getStorageKey() {
+  return "cc_shift_" + currentDate;
+}
+
+function saveCurrentDay() {
+  localStorage.setItem(getStorageKey(), JSON.stringify({
+    items,
+    anesthetists
+  }));
+
+  localStorage.setItem("cc_surgery_catalog", JSON.stringify(surgeryCatalog));
+}
+
+function loadCurrentDay() {
+  const saved = JSON.parse(localStorage.getItem(getStorageKey()) || "{}");
+
+  items = saved.items || [];
+  anesthetists = saved.anesthetists || JSON.parse(localStorage.getItem("cc_default_anesthetists") || "[]");
+  surgeryCatalog = JSON.parse(localStorage.getItem("cc_surgery_catalog") || "[]");
+
+  selectedId = null;
+  render();
+}
+
+function changeDate() {
+  saveCurrentDay();
+  currentDate = document.getElementById("shiftDate").value;
+  loadCurrentDay();
+}
+
+function previousDay() {
+  saveCurrentDay();
+  const d = new Date(currentDate + "T00:00:00");
+  d.setDate(d.getDate() - 1);
+  currentDate = d.toISOString().slice(0, 10);
+  document.getElementById("shiftDate").value = currentDate;
+  loadCurrentDay();
+}
+
+function nextDay() {
+  saveCurrentDay();
+  const d = new Date(currentDate + "T00:00:00");
+  d.setDate(d.getDate() + 1);
+  currentDate = d.toISOString().slice(0, 10);
+  document.getElementById("shiftDate").value = currentDate;
+  loadCurrentDay();
+}
+
+function addToCatalog(name) {
+  name = name.trim();
+  if (!name) return;
+
+  const exists = surgeryCatalog.some(x => x.toLowerCase() === name.toLowerCase());
+  if (!exists) {
+    surgeryCatalog.push(name);
+    surgeryCatalog.sort((a,b) => a.localeCompare(b));
+    localStorage.setItem("cc_surgery_catalog", JSON.stringify(surgeryCatalog));
+  }
+}
+
+function getConflictsForItem(item) {
+  const conflicts = [];
+
+  if (item.status === "finalizado") return conflicts;
+
+  items.forEach(other => {
+    if (other.id === item.id) return;
+    if (other.status === "finalizado") return;
+
+    if (item.row === other.row && overlaps(item.start, item.end, other.start, other.end)) {
+      conflicts.push("Conflito de sala/recurso com " + other.name);
+    }
+
+    const itemAnes = cleanAnesthetistName(item.anesthetist);
+    const otherAnes = cleanAnesthetistName(other.anesthetist);
+
+    if (
+      itemAnes &&
+      otherAnes &&
+      itemAnes === otherAnes &&
+      overlaps(item.start, item.end, other.start, other.end)
+    ) {
+      conflicts.push("Conflito de anestesista com " + other.name);
+    }
+  });
+
+  return conflicts;
+}
+
+function hasConflict(item) {
+  return getConflictsForItem(item).length > 0;
+}
+
+function isAnesthetistAvailable(name, targetItem) {
+  return !items.some(it => {
+    if (it.id === targetItem.id) return false;
+    if (it.status === "finalizado") return false;
+    if (it.external) return false;
+    if (cleanAnesthetistName(it.anesthetist) !== name) return false;
+    return overlaps(targetItem.start, targetItem.end, it.start, it.end);
+  });
+}
+
+function buildGrid() {
+  const board = document.getElementById("board");
+  board.innerHTML = "";
+
+  const cols = endHour - startHour + 2;
+  const rows = rooms.length + 1;
+
+  board.style.gridTemplateColumns = `${labelW}px repeat(${cols-1}, ${hourW}px)`;
+  board.style.gridTemplateRows = `repeat(${rows}, ${rowH}px)`;
+  board.style.width = (labelW + (cols-1) * hourW) + "px";
+
+  board.appendChild(div("time",""));
+
+  for(let h=startHour; h<=endHour; h++) {
+    board.appendChild(div("time", h + "h"));
+  }
+
+  rooms.forEach(r => {
+    let cls = "room";
+    if (r.type === "lane") cls += " lane";
+    if (r.type === "support") cls += " support";
+
+    board.appendChild(div(cls, r.name));
+
+    for(let i=0; i<=endHour-startHour; i++) {
+      board.appendChild(div("cell",""));
+    }
+  });
+}
+
+function div(cls, txt) {
+  const d = document.createElement("div");
+  d.className = cls;
+  d.textContent = txt;
+  return d;
+}
+
+function minToX(min) {
+  return labelW + ((min - startHour * 60) / 60) * hourW;
+}
+
+function rowToY(row) {
+  return rowH + row * rowH + 8;
+}
+
+function render() {
+  buildGrid();
+
+  const board = document.getElementById("board");
+
+  items.forEach(it => {
+    if (!it.status) it.status = "pendente";
+    if (it.external === undefined) it.external = false;
+
+    const conflict = hasConflict(it);
+
+    if (it.status !== "finalizado") {
+      if (conflict) it.status = "conflito";
+      else if (it.external) it.status = "externo";
+      else if (it.anesthetist) it.status = "escalado";
+      else it.status = "pendente";
+    }
+
+    const el = document.createElement("div");
+
+    el.className =
+      "block " +
+      it.type +
+      (it.external ? " external" : "") +
+      (it.id === selectedId ? " selected" : "") +
+      (conflict ? " conflict" : "") +
+      (it.status === "finalizado" ? " finished" : "");
+
+    const obs = it.obs ? " | Obs." : "";
+
+    el.innerHTML = `
+      ${it.name}<br>
+      ${formatTime(it.start)}-${formatTime(it.end)}${obs}
+    `;
+
+    const anesName = cleanAnesthetistName(it.anesthetist);
+
+    if (anesName && !it.external && it.status !== "finalizado") {
+      const badge = document.createElement("div");
+      badge.className = "anest-badge";
+      badge.textContent = anesName;
+      el.appendChild(badge);
+    }
+
+    el.title = getConflictsForItem(it).join("\n");
+
+    el.style.left = minToX(it.start) + "px";
+    el.style.top = rowToY(it.row) + "px";
+    el.style.width = Math.max(58, ((it.end - it.start) / 60) * hourW) + "px";
+
+    el.onclick = function(e) {
+      e.stopPropagation();
+      selectedId = it.id;
+      render();
+    };
+
+    drag(el, it);
+
+    board.appendChild(el);
+  });
+
+  board.onclick = function() {
+    selectedId = null;
+    render();
+  };
+
+  renderAnesthetists();
+  renderConflicts();
+  renderCatalog();
+  renderSummary();
+  saveCurrentDay();
+}
+
+function renderAnesthetists() {
+  const available = document.getElementById("availableList");
+  available.innerHTML = "";
+
+  anesthetists.forEach(a => {
+    const span = document.createElement("span");
+    span.className = "badge";
+    span.textContent = a.name;
+    available.appendChild(span);
+  });
+
+  if (anesthetists.length === 0) {
+    available.innerHTML = "<span class='small'>Nenhum anestesista cadastrado.</span>";
+  }
+}
+
+function renderConflicts() {
+  const div = document.getElementById("conflictList");
+  div.innerHTML = "";
+
+  let found = false;
+
+  items.forEach(it => {
+    const conflicts = getConflictsForItem(it);
+    if (conflicts.length) {
+      found = true;
+      const p = document.createElement("div");
+      p.className = "small";
+      p.innerHTML = `<b>${it.name}</b>: ${conflicts.join("; ")}`;
+      div.appendChild(p);
+    }
+  });
+
+  if (!found) {
+    div.innerHTML = "<span class='small'>Nenhum conflito identificado.</span>";
+  }
+}
+
+function renderCatalog() {
+  const div = document.getElementById("catalogList");
+  div.innerHTML = "";
+
+  if (surgeryCatalog.length === 0) {
+    div.innerHTML = "<span class='small'>Nenhuma cirurgia salva ainda.</span>";
+    return;
+  }
+
+  surgeryCatalog.forEach(name => {
+    const span = document.createElement("span");
+    span.className = "badge caseBadge";
+    span.textContent = name;
+    span.onclick = function() {
+      addSurgeryFromCatalog(name);
+    };
+    div.appendChild(span);
+  });
+}
+
+function renderSummary() {
+  const div = document.getElementById("summaryList");
+  div.innerHTML = "";
+
+  if (items.length === 0) {
+    div.innerHTML = "<span class='small'>Nenhum procedimento neste dia.</span>";
+    return;
+  }
+
+  const sorted = [...items].sort((a,b) => a.start - b.start);
+
+  sorted.forEach(it => {
+    const p = document.createElement("div");
+    p.className = "small";
+
+    let anesText = "sem anestesista";
+    if (it.external) anesText = "anestesista externo";
+    else if (it.anesthetist) anesText = cleanAnesthetistName(it.anesthetist);
+
+    p.innerHTML = `
+      <b>${formatTime(it.start)}-${formatTime(it.end)}</b> —
+      ${rooms[it.row].name} —
+      ${it.name}
+      — ${anesText}
+      ${it.status === "finalizado" ? " — finalizada" : ""}
+      ${hasConflict(it) ? " ⚠️ conflito" : ""}
+    `;
+    div.appendChild(p);
+  });
+}
+
+function drag(el, it) {
+  let startX, startY, originalStart, originalEnd, originalRow;
+  let lastDeltaMin = 0;
+  let lastDeltaRow = 0;
+
+  el.addEventListener("pointerdown", function(e) {
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+
+    selectedId = it.id;
+    startX = e.clientX;
+    startY = e.clientY;
+    originalStart = it.start;
+    originalEnd = it.end;
+    originalRow = it.row;
+    lastDeltaMin = 0;
+    lastDeltaRow = 0;
+
+    el.style.cursor = "grabbing";
+  });
+
+  el.addEventListener("pointermove", function(e) {
+    if (startX === undefined) return;
+
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+
+    lastDeltaMin = Math.round((dx / hourW) * 4) * 15;
+    lastDeltaRow = Math.round(dy / rowH);
+
+    el.style.transform = `translate(${lastDeltaMin / 60 * hourW}px, ${lastDeltaRow * rowH}px)`;
+  });
+
+  el.addEventListener("pointerup", function() {
+    if (startX === undefined) return;
+
+    const duration = originalEnd - originalStart;
+
+    let newStart = originalStart + lastDeltaMin;
+    newStart = Math.max(startHour * 60, Math.min(endHour * 60 - duration, newStart));
+
+    it.start = newStart;
+    it.end = newStart + duration;
+    it.row = Math.max(0, Math.min(rooms.length - 1, originalRow + lastDeltaRow));
+
+    startX = undefined;
+    el.style.transform = "";
+    el.style.cursor = "grab";
+
+    render();
+  });
+}
+
+function addSurgery() {
+  const name = prompt("Nome da cirurgia / cirurgião:", "Cirurgia");
+  if (!name) return;
+
+  createProcedure(name, "surgery");
+}
+
+function addSurgeryFromCatalog(name) {
+  createProcedure(name, "surgery");
+}
+
+function createProcedure(name, type) {
+  const roomText = prompt("Sala: exemplo Oeste 1, Lane 3, CDI ou HEMO", "Oeste 1");
+  const row = roomIndexByText(roomText);
+
+  const startText = prompt("Horário de início:", "08:00");
+  const start = parseTime(startText);
+  if (start === null) return alert("Horário inválido.");
+
+  const durationText = prompt("Duração: 90, 2h ou 01:30", "120");
+  const duration = parseDuration(durationText);
+  if (!duration || duration <= 0) return alert("Duração inválida.");
+
+  const obs = prompt("Observações:", "") || "";
+
+  items.push({
+    id: uid(),
+    type,
+    name,
+    row,
+    start,
+    end: start + duration,
+    anesthetist: "",
+    obs,
+    status: "pendente",
+    external: false
+  });
+
+  addToCatalog(name);
+
+  selectedId = items[items.length - 1].id;
+  render();
+}
+
+function addSupport() {
+  const name = prompt("Nome da atividade:", "CDI");
+  if (!name) return;
+
+  const roomText = prompt("Recurso: CDI ou HEMO", "CDI");
+  const row = roomIndexByText(roomText);
+
+  const startText = prompt("Horário de início:", "08:00");
+  const start = parseTime(startText);
+  if (start === null) return alert("Horário inválido.");
+
+  const durationText = prompt("Duração:", "60");
+  const duration = parseDuration(durationText);
+  if (!duration || duration <= 0) return alert("Duração inválida.");
+
+  const obs = prompt("Observações:", "") || "";
+
+  items.push({
+    id: uid(),
+    type: "supportBlock",
+    name,
+    row,
+    start,
+    end: start + duration,
+    anesthetist: "",
+    obs,
+    status: "pendente",
+    external: false
+  });
+
+  selectedId = items[items.length - 1].id;
+  render();
+}
+
+function addAnesthetist() {
+  const name = prompt("Nome do anestesista:");
+  if (!name) return;
+
+  const exists = anesthetists.some(a => a.name.toLowerCase() === name.toLowerCase());
+  if (exists) return alert("Este anestesista já está cadastrado neste dia.");
+
+  anesthetists.push({
+    id: uid(),
+    name
+  });
+
+  localStorage.setItem("cc_default_anesthetists", JSON.stringify(anesthetists));
+
+  render();
+}
+
+function assignSelected() {
+  const it = items.find(x => x.id === selectedId);
+  if (!it) return alert("Selecione uma cirurgia/CDI/HEMO primeiro.");
+
+  if (it.status === "finalizado") {
+    alert("Esta cirurgia já foi finalizada.");
+    return;
+  }
+
+  if (it.anesthetist || it.external) {
+    alert("Este bloco já tem anestesista escalado.");
+    return;
+  }
+
+  const available = anesthetists.filter(a => isAnesthetistAvailable(a.name, it));
+
+  if (available.length === 0) {
+    alert("Não há anestesistas disponíveis para este intervalo.");
+    return;
+  }
+
+  let msg = "Escolha o número do anestesista disponível:\n";
+  available.forEach((a, i) => {
+    msg += `${i + 1}. ${a.name}\n`;
+  });
+
+  const choice = Number(prompt(msg, "1"));
+  if (!choice || choice < 1 || choice > available.length) return;
+
+  it.anesthetist = available[choice - 1].name;
+  it.external = false;
+  it.status = "escalado";
+
+  render();
+}
+
+function assignExternalSelected() {
+  const it = items.find(x => x.id === selectedId);
+  if (!it) return alert("Selecione uma cirurgia/CDI/HEMO primeiro.");
+
+  if (it.status === "finalizado") {
+    alert("Esta cirurgia já foi finalizada.");
+    return;
+  }
+
+  if (it.anesthetist || it.external) {
+    alert("Este bloco já tem anestesista escalado.");
+    return;
+  }
+
+  it.external = true;
+  it.anesthetist = "";
+  it.status = "externo";
+
+  render();
+}
+
+function unassignSelected() {
+  const it = items.find(x => x.id === selectedId);
+  if (!it) return alert("Selecione uma cirurgia/CDI/HEMO primeiro.");
+
+  if (!it.anesthetist && !it.external) {
+    alert("Este bloco não tem anestesista escalado.");
+    return;
+  }
+
+  it.anesthetist = "";
+  it.external = false;
+  it.status = "pendente";
+
+  render();
+}
+
+function editSelected() {
+  const it = items.find(x => x.id === selectedId);
+  if (!it) return alert("Clique em uma cirurgia/CDI/HEMO primeiro.");
+
+  const name = prompt("Nome:", it.name);
+  if (!name) return;
+
+  const roomText = prompt("Sala/Recurso:", rooms[it.row].name);
+  const row = roomIndexByText(roomText);
+
+  const startText = prompt("Horário de início:", formatTime(it.start));
+  const start = parseTime(startText);
+  if (start === null) return alert("Horário inválido.");
+
+  const durationText = prompt("Duração:", String(it.end - it.start));
+  const duration = parseDuration(durationText);
+  if (!duration || duration <= 0) return alert("Duração inválida.");
+
+  const obs = prompt("Observações:", it.obs || "") || "";
+
+  it.name = name;
+  it.row = row;
+  it.start = start;
+  it.end = start + duration;
+  it.obs = obs;
+
+  addToCatalog(name);
+
+  if (it.anesthetist && !isAnesthetistAvailable(cleanAnesthetistName(it.anesthetist), it)) {
+    alert("Atenção: o anestesista escalado terá conflito nesse novo horário.");
+  }
+
+  render();
+}
+
+function deleteSelected() {
+  if (!selectedId) return alert("Clique em uma cirurgia/CDI/HEMO primeiro.");
+
+  if (!confirm("Deseja deletar este bloco?")) return;
+
+  items = items.filter(x => x.id !== selectedId);
+  selectedId = null;
+
+  render();
+}
+
+function markFinished() {
+  const it = items.find(x => x.id === selectedId);
+  if (!it) return alert("Selecione uma cirurgia/CDI/HEMO primeiro.");
+
+  if (!confirm("Finalizar este procedimento? O anestesista será liberado e a cirurgia ficará cinza no mapa.")) return;
+
+  it.anesthetist = "";
+  it.external = false;
+  it.status = "finalizado";
+
+  render();
+}
+
+function resetDay() {
+  if (!confirm("Apagar apenas a escala desta data?")) return;
+  items = [];
+  selectedId = null;
+  render();
+}
+
+function init() {
+  currentDate = todayISO();
+  document.getElementById("shiftDate").value = currentDate;
+  loadCurrentDay();
+}
+
+init();
+</script>
+
+</body>
+</html>
